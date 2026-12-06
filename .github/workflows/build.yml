@@ -2,9 +2,9 @@ name: Build Geode Mod
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, principal ]
   pull_request:
-    branches: [ main, master ]
+    branches: [ main, master, principal ]
   workflow_dispatch:
 
 jobs:
@@ -20,4 +20,7 @@ jobs:
       - uses: geode-sdk/build-geode-mod@main
         with:
           target: ${{ matrix.target }}
-          upload: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ATTtriggers-${{ matrix.target }}
+          path: build/*.geode
