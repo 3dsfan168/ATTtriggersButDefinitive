@@ -9,6 +9,16 @@
 
 using namespace geode::prelude;
 
+#ifdef GEODE_IS_WINDOWS
+using GDString = gd::string;
+template <typename T>
+using GDVector = gd::vector<T>;
+#else
+using GDString = std::string;
+template <typename T>
+using GDVector = std::vector<T>;
+#endif
+
 // =========================================================
 // 1. DATOS PERSONALIZADOS Y GUARDADO EN EL NIVEL (GameObject)
 // =========================================================
@@ -21,7 +31,7 @@ class $modify(ATTGameObject, GameObject) {
         bool m_setPlatformer = true;// Para Mode Trigger: true = Plataforma, false = Clásico
     };
 
-    std::string getSaveString(GJBaseGameLayer* layer) {
+    GDString getSaveString(GJBaseGameLayer* layer) {
         auto str = GameObject::getSaveString(layer);
         auto f = m_fields.self();
 
@@ -38,8 +48,8 @@ class $modify(ATTGameObject, GameObject) {
     }
 
     static GameObject* objectFromVector(
-        std::vector<std::string>& p0,
-        std::vector<void*>& p1,
+        GDVector<GDString>& p0,
+        GDVector<void*>& p1,
         GJBaseGameLayer* p2,
         bool p3
     ) {
@@ -50,8 +60,8 @@ class $modify(ATTGameObject, GameObject) {
         auto f = attObj->m_fields.self();
 
         for (size_t i = 0; i + 1 < p0.size(); i += 2) {
-            int key = numFromString<int>(p0[i]).unwrapOr(0);
-            int val = numFromString<int>(p0[i + 1]).unwrapOr(0);
+            int key = numFromString<int>(std::string(p0[i])).unwrapOr(0);
+            int val = numFromString<int>(std::string(p0[i + 1])).unwrapOr(0);
 
             if (key == 5001) f->m_attGroup = val;
             else if (key == 5002) f->m_customTriggerType = val;
@@ -133,7 +143,7 @@ class $modify(PlayLayer) {
 // 3. EJECUCIÓN DE LOS TRIGGERS AL ACTIVARSE (EffectGameObject)
 // =========================================================
 class $modify(EffectGameObject) {
-    void triggerObject(GJBaseGameLayer* layer, int uniqueID, std::vector<int> const* dynGroups) {
+    void triggerObject(GJBaseGameLayer* layer, int uniqueID, GDVector<int> const* dynGroups) {
         auto attObj = static_cast<ATTGameObject*>(static_cast<GameObject*>(this))->m_fields.self();
 
         if (attObj->m_customTriggerType == 1 && layer) {
