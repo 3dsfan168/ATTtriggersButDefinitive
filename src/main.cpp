@@ -21,7 +21,7 @@ class $modify(ATTGameObject, GameObject) {
         bool m_setPlatformer = true;// Para Mode Trigger: true = Plataforma, false = Clásico
     };
 
-    gd::string getSaveString(GJBaseGameLayer* layer) {
+    std::string getSaveString(GJBaseGameLayer* layer) {
         auto str = GameObject::getSaveString(layer);
         auto f = m_fields.self();
 
@@ -38,8 +38,8 @@ class $modify(ATTGameObject, GameObject) {
     }
 
     static GameObject* objectFromVector(
-        gd::vector<gd::string>& p0,
-        gd::vector<void*>& p1,
+        std::vector<std::string>& p0,
+        std::vector<void*>& p1,
         GJBaseGameLayer* p2,
         bool p3
     ) {
@@ -112,15 +112,9 @@ class $modify(ATTBaseGameLayer, GJBaseGameLayer) {
 
         if (m_player1) {
             m_player1->togglePlatformerMode(toPlatformer);
-            if (!toPlatformer) {
-                m_player1->m_xVelocity = 5.77f;
-            }
         }
         if (m_player2 && m_gameState.m_isDualMode) {
             m_player2->togglePlatformerMode(toPlatformer);
-            if (!toPlatformer) {
-                m_player2->m_xVelocity = 5.77f;
-            }
         }
 
         if (m_uiLayer) {
@@ -139,7 +133,7 @@ class $modify(PlayLayer) {
 // 3. EJECUCIÓN DE LOS TRIGGERS AL ACTIVARSE (EffectGameObject)
 // =========================================================
 class $modify(EffectGameObject) {
-    void triggerObject(GJBaseGameLayer* layer, int uniqueID, gd::vector<int> const* dynGroups) {
+    void triggerObject(GJBaseGameLayer* layer, int uniqueID, std::vector<int> const* dynGroups) {
         auto attObj = static_cast<ATTGameObject*>(static_cast<GameObject*>(this))->m_fields.self();
 
         if (attObj->m_customTriggerType == 1 && layer) {
