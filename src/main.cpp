@@ -19,6 +19,30 @@ template <typename T>
 using GDVector = std::vector<T>;
 #endif
 
+// Función auxiliar para ponerle su icono/etiqueta visual al trigger en el editor
+void applyCustomTriggerVisuals(GameObject* obj, int triggerType, bool isPlatformer = true) {
+    if (!obj) return;
+    obj->removeChildByTag(9876);
+
+    if (triggerType == 1) {
+        obj->setColor({ 0, 255, 170 });
+        auto badge = CCLabelBMFont::create("ATT", "bigFont.fnt");
+        badge->setScale(0.32f);
+        badge->setColor({ 180, 255, 220 });
+        badge->setPosition({ obj->getContentSize().width / 2.f, obj->getContentSize().height / 2.f + 12.f });
+        badge->setTag(9876);
+        obj->addChild(badge, 10);
+    } else if (triggerType == 2) {
+        obj->setColor(isPlatformer ? ccColor3B{ 80, 255, 120 } : ccColor3B{ 80, 180, 255 });
+        auto badge = CCLabelBMFont::create(isPlatformer ? "PLAT" : "CLAS", "bigFont.fnt");
+        badge->setScale(0.30f);
+        badge->setColor({ 255, 255, 255 });
+        badge->setPosition({ obj->getContentSize().width / 2.f, obj->getContentSize().height / 2.f + 12.f });
+        badge->setTag(9876);
+        obj->addChild(badge, 10);
+    }
+}
+
 // =========================================================
 // 1. DATOS PERSONALIZADOS Y GUARDADO EN EL NIVEL (GameObject)
 // =========================================================
@@ -69,6 +93,11 @@ class $modify(ATTGameObject, GameObject) {
             else if (key == 5004) f->m_assignGroupID = val;
             else if (key == 5005) f->m_setPlatformer = (val == 1);
         }
+
+        if (f->m_customTriggerType > 0) {
+            applyCustomTriggerVisuals(obj, f->m_customTriggerType, f->m_setPlatformer);
+        }
+
         return obj;
     }
 };
@@ -139,6 +168,7 @@ class $modify(PlayLayer) {
         static_cast<ATTBaseGameLayer*>(static_cast<GJBaseGameLayer*>(this))->rebuildATTMap();
     }
 };
+
 // =========================================================
 // 3. EJECUCIÓN DE LOS TRIGGERS AL ACTIVARSE (EffectGameObject)
 // =========================================================
@@ -162,15 +192,131 @@ class $modify(EffectGameObject) {
         EffectGameObject::triggerObject(layer, uniqueID, dynGroups);
     }
 };
+// =========================================================
+// 4. VENTANAS DE CONFIGURACIÓN PARA LOS TRIGGERS (Popups)
+// =========================================================
+class ATTTriggerConfigPopup : public geode::Popup {
+protected:
+    GameObject* m_targetObj = nullptr;
+
+    bool init(GameObject* obj) {
+        if (!Popup::init(280.f, 190.f)) return false;
+        m_targetObj = obj;
+        this->setTitle("Configurar ATT Trigger");
+
+        auto f = static_cast<ATTGameObject*>(obj)->m_fields.self();
+        auto size = m_mainLayer->getContentSize();
+
+        auto lbl1 = CCLabelBMFont::create("ATT Group origen:", "goldFont.fnt");
+        lbl1->setScale(0.5f);
+        lbl1->setPosition({ size.width / 2.f - 45.f, size.height / 2.f + 22.f });
+        m_mainLayer->addChild(lbl1);
+
+        auto inp1 = TextInput::create(70.f, "1", "bigFont.fnt");
+        inp1->setCommonFilter(CommonFilter::Uint);
+        inp1->setMaxCharCount(4);
+        inp1->setString(std::to_string(f->m_targetAttGroup));
+        inp1->setPosition({ size.width / 2.f + 65.f, size.height / 2.f + 22.f });
+        inp1->setCallback([f](std::string const& txt) {
+            f->m_targetAttGroup = numFromString<int>(txt).unwrapOr(0);
+        });
+        m_mainLayer->addChild(inp1);
+
+        auto lbl2 = CCLabelBMFont::create("Dar Group ID real:", "goldFont.fnt");
+        lbl2->setScale(0.5f);
+        lbl2->setPosition({ size.width / 2.f - 45.f, size.height / 2.f - 22.f });
+        m_mainLayer->addChild(lbl2);
+
+        auto inp2 = TextInput::create(70.f, "1", "bigFont.fnt");
+        inp2->setCommonFilter(CommonFilter::Uint);
+        inp2->setMaxCharCount(4);
+        inp2->setString(std::to_string(f->m_assignGroupID));
+        inp2->setPosition({ size.width / 2.f + 65.f, size.height / 2.f - 22.f });
+        inp2->setCallback([f](std::string const& txt) {
+            f->m_assignGroupID = numFromString<int>(txt).unwrapOr(0);
+        });
+        m_mainLayer->addChild(inp2);
+
+        auto okSpr = ButtonSprite::create("Guardar", 60, true, "goldFont.fnt", "GJ_button_01.png", 30.f, 0.6f);
+        auto okBtn = CCMenuItemSpriteExtra::create(okSpr, this, menu_selector(ATTTriggerConfigPopup::onClose));
+        okBtn->setPosition({ size.width / 2.f, 28.f });
+        m_buttonMenu->addChild(okBtn);
+
+        return true;
+    }
+
+public:
+    static ATTTriggerConfigPopup* create(GameObject* obj) {
+        auto ret = new ATTTriggerConfigPopup();
+        if (ret && ret->init(obj)) {
+            ret->autorelease();
+            return ret;
+        }
+        CC_SAFE_DELETE(ret);
+        return nullptr;
+    }
+};
+
+class ModeTriggerConfigPopup : public geode::Popup {
+protected:
+    GameObject* m_targetObj = nullptr;
+    CCLabelBMFont* m_stateLabel = nullptr;
+
+    void updateLabel() {
+        auto f = static_cast<ATTGameObject*>(m_targetObj)->m_fields.self();
+        if (f->m_setPlatformer) {
+            m_stateLabel->setString("Destino: MODO PLATAFORMA");
+            m_stateLabel->setColor({ 100, 255, 140 });
+        } else {
+            m_stateLabel->setString("Destino: MODO CLASICO");
+            m_stateLabel->setColor({ 120, 200, 255 });
+        }
+        applyCustomTriggerVisuals(m_targetObj, 2, f->m_setPlatformer);
+    }
+
+    void onToggleMode(CCObject*) {
+        auto f = static_cast<ATTGameObject*>(m_targetObj)->m_fields.self();
+        f->m_setPlatformer = !f->m_setPlatformer;
+        this->updateLabel();
+    }
+
+    bool init(GameObject* obj) {
+        if (!Popup::init(280.f, 170.f)) return false;
+        m_targetObj = obj;
+        this->setTitle("Trigger Cambio de Modo");
+
+        auto size = m_mainLayer->getContentSize();
+
+        m_stateLabel = CCLabelBMFont::create("", "bigFont.fnt");
+        m_stateLabel->setScale(0.5f);
+        m_stateLabel->setPosition({ size.width / 2.f, size.height / 2.f + 15.f });
+        m_mainLayer->addChild(m_stateLabel);
+        this->updateLabel();
+
+        auto toggleSpr = ButtonSprite::create("Cambiar Modo", 110, true, "goldFont.fnt", "GJ_button_02.png", 30.f, 0.55f);
+        auto toggleBtn = CCMenuItemSpriteExtra::create(toggleSpr, this, menu_selector(ModeTriggerConfigPopup::onToggleMode));
+        toggleBtn->setPosition({ size.width / 2.f, size.height / 2.f - 28.f });
+        m_buttonMenu->addChild(toggleBtn);
+
+        return true;
+    }
+
+public:
+    static ModeTriggerConfigPopup* create(GameObject* obj) {
+        auto ret = new ModeTriggerConfigPopup();
+        if (ret && ret->init(obj)) {
+            ret->autorelease();
+            return ret;
+        }
+        CC_SAFE_DELETE(ret);
+        return nullptr;
+    }
+};
 
 // =========================================================
-// 4. CASILLA DE "ATT GROUP" EN EDIT GROUP (SetGroupIDLayer)
+// 5. CASILLA DE "ATT GROUP" EN EDIT GROUP (SetGroupIDLayer)
 // =========================================================
 class $modify(ATTSetGroupIDLayer, SetGroupIDLayer) {
-    struct Fields {
-        TextInput* m_attInput = nullptr;
-    };
-
     bool init(GameObject* obj, CCArray* objs) {
         if (!SetGroupIDLayer::init(obj, objs)) return false;
 
@@ -204,71 +350,110 @@ class $modify(ATTSetGroupIDLayer, SetGroupIDLayer) {
             }
         });
         input->setPosition({ winSize.width / 2.f - 60.f, winSize.height / 2.f - 95.f });
-
-        m_fields->m_attInput = input;
         m_mainLayer->addChild(input);
+
+        return true;
+    }
+};
+// =========================================================
+// 6. BOTONES CON ICONO Y EDIT OBJECT EN EL EDITOR (EditorUI)
+// =========================================================
+class $modify(ATTEditorUI, EditorUI) {
+    CCSprite* makeTriggerButtonIcon(char const* frameName, char const* tagText, ccColor3B tint) {
+        auto bg = CCSprite::create("GJ_button_04.png");
+        bg->setScale(0.72f);
+
+        auto icon = CCSprite::createWithSpriteFrameName(frameName);
+        if (!icon) icon = CCSprite::create("GJ_button_01.png");
+        icon->setScale(0.65f);
+        icon->setColor(tint);
+        icon->setPosition({ bg->getContentSize().width / 2.f, bg->getContentSize().height / 2.f + 4.f });
+        bg->addChild(icon);
+
+        auto lbl = CCLabelBMFont::create(tagText, "bigFont.fnt");
+        lbl->setScale(0.32f);
+        lbl->setPosition({ bg->getContentSize().width / 2.f, 10.f });
+        bg->addChild(lbl);
+
+        return bg;
+    }
+
+    CCPoint getCenterGridPos() {
+        auto winSize = CCDirector::get()->getWinSize();
+        if (m_editorLayer && m_editorLayer->m_objectLayer) {
+            auto worldCenter = m_editorLayer->m_objectLayer->convertToNodeSpace(
+                ccp(winSize.width / 2.f, winSize.height / 2.f + 35.f)
+            );
+            float gx = std::round(worldCenter.x / 30.f) * 30.f + 15.f;
+            float gy = std::round(worldCenter.y / 30.f) * 30.f + 15.f;
+            return { gx, gy };
+        }
+        return { 150.f, 150.f };
+    }
+
+    void onCreateATTTrigger(CCObject*) {
+        auto obj = this->createObject(1049, this->getCenterGridPos());
+        if (obj) {
+            auto f = static_cast<ATTGameObject*>(obj)->m_fields.self();
+            f->m_customTriggerType = 1;
+            f->m_targetAttGroup = 1;
+            f->m_assignGroupID = 1;
+            applyCustomTriggerVisuals(obj, 1, true);
+            this->selectObject(obj, true);
+        }
+    }
+
+    void onCreateModeTrigger(CCObject*) {
+        auto obj = this->createObject(1049, this->getCenterGridPos());
+        if (obj) {
+            auto f = static_cast<ATTGameObject*>(obj)->m_fields.self();
+            f->m_customTriggerType = 2;
+            f->m_setPlatformer = true;
+            applyCustomTriggerVisuals(obj, 2, true);
+            this->selectObject(obj, true);
+        }
+    }
+
+    void editObject(CCObject* sender) {
+        if (m_selectedObject) {
+            auto f = static_cast<ATTGameObject*>(m_selectedObject)->m_fields.self();
+            if (f->m_customTriggerType == 1) {
+                ATTTriggerConfigPopup::create(m_selectedObject)->show();
+                return;
+            }
+            if (f->m_customTriggerType == 2) {
+                ModeTriggerConfigPopup::create(m_selectedObject)->show();
+                return;
+            }
+        }
+        EditorUI::editObject(sender);
+    }
+
+    bool init(LevelEditorLayer* editorLayer) {
+        if (!EditorUI::init(editorLayer)) return false;
+
+        auto winSize = CCDirector::get()->getWinSize();
+        auto menu = CCMenu::create();
+        menu->setPosition({ winSize.width / 2.f, winSize.height - 24.f });
+
+        auto spr1 = this->makeTriggerButtonIcon("edit_eToggleBtn_001.png", "ATT", { 0, 255, 170 });
+        auto btn1 = CCMenuItemSpriteExtra::create(spr1, this, menu_selector(ATTEditorUI::onCreateATTTrigger));
+        btn1->setPosition({ -24.f, 0.f });
+
+        auto spr2 = this->makeTriggerButtonIcon("GJ_playBtn2_001.png", "MODO", { 255, 110, 110 });
+        auto btn2 = CCMenuItemSpriteExtra::create(spr2, this, menu_selector(ATTEditorUI::onCreateModeTrigger));
+        btn2->setPosition({ 24.f, 0.f });
+
+        menu->addChild(btn1);
+        menu->addChild(btn2);
+        this->addChild(menu, 100);
 
         return true;
     }
 };
 
 // =========================================================
-// 5. BOTONES EN EL EDITOR (EditorUI)
-// =========================================================
-class $modify(ATTEditorUI, EditorUI) {
-    void onCreateATTTrigger(CCObject*) {
-        auto obj = this->createObject(1049, { 0, 0 });
-        if (obj) {
-            auto f = static_cast<ATTGameObject*>(obj)->m_fields.self();
-            f->m_customTriggerType = 1;
-            f->m_targetAttGroup = 1;
-            f->m_assignGroupID = 1;
-            obj->setColor({ 0, 255, 170 });
-            FLAlertLayer::create(
-                "ATT Trigger Creado",
-                "Trigger colocado en el origen.\nAsigna un <cg>ATT Group</c> en Edit Group a tus objetos.",
-                "OK"
-            )->show();
-        }
-    }
-
-    void onCreateModeTrigger(CCObject*) {
-        auto obj = this->createObject(1049, { 0, 0 });
-        if (obj) {
-            auto f = static_cast<ATTGameObject*>(obj)->m_fields.self();
-            f->m_customTriggerType = 2;
-            f->m_setPlatformer = true;
-            obj->setColor({ 255, 90, 90 });
-            FLAlertLayer::create(
-                "Trigger de Modo Creado",
-                "Trigger colocado en el origen.\nCambia entre <cy>Modo Clasico</c> y <cg>Modo Plataforma</c>.",
-                "OK"
-            )->show();
-        }
-    }
-
-    void setupCreateMenu() {
-        EditorUI::setupCreateMenu();
-
-        auto menu = CCMenu::create();
-        menu->setPosition({ 45.f, CCDirector::get()->getWinSize().height - 95.f });
-
-        auto spr1 = ButtonSprite::create("ATT", 35, true, "bigFont.fnt", "GJ_button_01.png", 25.f, 0.5f);
-        auto btn1 = CCMenuItemSpriteExtra::create(spr1, this, menu_selector(ATTEditorUI::onCreateATTTrigger));
-        btn1->setPosition({ 0.f, 0.f });
-
-        auto spr2 = ButtonSprite::create("MODO", 35, true, "bigFont.fnt", "GJ_button_06.png", 25.f, 0.45f);
-        auto btn2 = CCMenuItemSpriteExtra::create(spr2, this, menu_selector(ATTEditorUI::onCreateModeTrigger));
-        btn2->setPosition({ 45.f, 0.f });
-
-        menu->addChild(btn1);
-        menu->addChild(btn2);
-        this->addChild(menu);
-    }
-};
-
-// =========================================================
-// 6. BLOQUEO DE SUBIDA A SERVIDORES OFICIALES (ShareLevelLayer)
+// 7. BLOQUEO DE SUBIDA A SERVIDORES OFICIALES (ShareLevelLayer)
 // =========================================================
 bool levelUsesATTTriggers(GJGameLevel* level) {
     if (!level) return false;
