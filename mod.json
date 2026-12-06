@@ -1,0 +1,20 @@
+{
+	"geode": "6.1.0",
+	"gd": {
+		"win": "2.2091",
+		"android": "2.2091",
+		"mac": "2.2091",
+		"ios": "2.2091"
+	},
+	"id": "atttriggers.atttriggers",
+	"name": "ATTtriggers",
+	"version": "v1.0.0",
+	"developer": "ATTtriggers",
+	"description": "Añade ATT Groups, triggers de asignación dinámica de grupos, cambio entre modo Clásico/Plataforma y servidor propio de niveles.",
+	"dependencies": [
+		{
+			"id": "geode.node-ids",
+			"version": ">=v1.20.0"
+		}
+	]
+}
