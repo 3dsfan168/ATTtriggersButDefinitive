@@ -101,7 +101,7 @@ class $modify(ATTBaseGameLayer, GJBaseGameLayer) {
         for (auto* obj : it->second) {
             if (obj) {
                 obj->addToGroup(realGroupID);
-                this->addObjectToGroup(obj, realGroupID);
+                this->addToGroup(obj, realGroupID, false);
             }
         }
     }
