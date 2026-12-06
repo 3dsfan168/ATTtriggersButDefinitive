@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [ Win64, Android64, Android32 ]
+        target: [ Android64, Android32 ]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
